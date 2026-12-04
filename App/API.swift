@@ -50,6 +50,23 @@ enum API {
         }.resume()
     }
 
+    /// Calls a Postgres function that returns nothing (vb_update_event, vb_set_host_pin, ...).
+    static func rpcVoid(_ fn: String, _ params: [String: Any], completion: @escaping (Error?) -> Void) {
+        var r = request("rest/v1/rpc/\(fn)")
+        r.httpBody = try? JSONSerialization.data(withJSONObject: params)
+        URLSession.shared.dataTask(with: r) { data, resp, err in
+            var failure: Error? = err
+            if err == nil {
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                if !(200..<300).contains(code) {
+                    let obj = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+                    failure = APIError(message: obj?["message"] as? String ?? "HTTP \(code)")
+                }
+            }
+            DispatchQueue.main.async { completion(failure) }
+        }.resume()
+    }
+
     /// Calls the vb-booth edge function. status is 0 when the network failed.
     static func booth(_ body: [String: Any], completion: @escaping (Int, [String: Any]) -> Void) {
         var r = request("functions/v1/vb-booth")

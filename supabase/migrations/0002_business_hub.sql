@@ -1,0 +1,5 @@
+-- Applied to project prwpbaauvwibdtkwvsot (jjworkshop) on 2026-12-04 as migration "video_booth_business_hub".
+-- vb_events: + details jsonb (client info, invoice lines, payments, contract status), welcome_path, welcome_kind.
+-- vb-media bucket now also accepts video/quicktime. New private bucket vb-docs (PDF, 25 MB) for invoices/contracts.
+-- Functions (admin key required): vb_admin_events, vb_update_event, vb_set_host_pin, vb_archive_event.
+-- Edge function vb-booth: + admin_upload, admin_set_welcome, admin_list_docs, admin_doc_url.

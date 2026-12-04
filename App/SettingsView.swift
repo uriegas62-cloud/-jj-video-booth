@@ -8,7 +8,7 @@ struct SettingsView: View {
     @ObservedObject var printer = PrinterService.shared
     @Environment(\.dismiss) var dismiss
 
-    @State var events: [EventRow] = []
+    @State var events: [AdminEvent] = []
     @State var eventsError = ""
     @State var loading = false
     @State var newTitle = ""
@@ -17,10 +17,18 @@ struct SettingsView: View {
     @State var newPin = ""
     @State var printerStatus = ""
     @State var showLinks = false
+    var onExit: (() -> Void)? = nil
 
     var body: some View {
         NavigationStack {
             Form {
+                if let exit = onExit {
+                    Section {
+                        Button { exit() } label: {
+                            Label("Exit to Main Menu", systemImage: "square.grid.2x2.fill").font(.headline)
+                        }
+                    } footer: { Text("Leaves the booth and goes back to your J&J menu (it asks for your app password).") }
+                }
                 eventSection
                 newEventSection
                 if settings.hasEvent { linksSection }
@@ -55,7 +63,7 @@ struct SettingsView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(e.title).bold()
-                            Text("\(e.honoree) · \(e.event_date ?? "") · \(e.sessions ?? 0) guests").font(.caption).foregroundColor(.secondary)
+                            Text("\(e.honoree) · \(e.dateText) · \(e.sessions) guests").font(.caption).foregroundColor(.secondary)
                         }
                         Spacer()
                         if e.slug == settings.eventSlug { Image(systemName: "checkmark.circle.fill").foregroundColor(.green) }
@@ -185,7 +193,7 @@ struct SettingsView: View {
     // MARK: actions
     func loadEvents() {
         loading = true; eventsError = ""
-        API.rpc("vb_list_events", ["p_admin_key": settings.adminKey], as: [EventRow].self) { r in
+        AdminAPI.events { r in
             loading = false
             switch r {
             case .success(let list): events = list; if list.isEmpty { eventsError = "No events yet — create one below." }
@@ -202,28 +210,19 @@ struct SettingsView: View {
             switch r {
             case .success(let list):
                 if let e = list.first {
-                    let pretty = DateFormatter(); pretty.dateStyle = .long
-                    select(e, dateText: pretty.string(from: newDate))
+                    settings.activate(slug: e.slug, uploadKey: e.upload_key, title: e.title, honoree: e.honoree,
+                                      eventDate: DateText.iso(newDate), welcomePath: nil, welcomeKind: nil)
                     newTitle = ""; newHonoree = ""; newPin = ""
                     loadEvents()
+                    EventsStore.shared.refresh()
                 }
             case .failure(let e): eventsError = e.localizedDescription
             }
         }
     }
 
-    func select(_ e: EventRow, dateText: String? = nil) {
-        settings.eventSlug = e.slug
-        settings.uploadKey = e.upload_key
-        settings.eventTitle = e.title
-        settings.honoree = e.honoree
-        if let t = dateText {
-            settings.eventDateText = t
-        } else if let d = e.event_date {
-            let inF = DateFormatter(); inF.dateFormat = "yyyy-MM-dd"
-            let out = DateFormatter(); out.dateStyle = .long
-            settings.eventDateText = inF.date(from: d).map { out.string(from: $0) } ?? d
-        }
+    func select(_ e: AdminEvent) {
+        settings.activate(e)
     }
 
     func testImage() -> UIImage {

@@ -34,6 +34,14 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
+    /// Turns the camera off when leaving the booth for the main menu.
+    func stop() {
+        queue.async {
+            if self.movieOutput.isRecording { self.movieOutput.stopRecording() }
+            if self.session.isRunning { self.session.stopRunning() }
+        }
+    }
+
     /// Re-applies the 720p/1080p choice if it changed in settings.
     func applyQuality(hd1080: Bool) {
         queue.async {

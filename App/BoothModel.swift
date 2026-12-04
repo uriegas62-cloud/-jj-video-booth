@@ -3,7 +3,7 @@ import AudioToolbox
 
 /// The guest flow: video message -> photos -> print + share.
 final class BoothModel: ObservableObject {
-    enum Step: Equatable { case attract, videoIntro, videoCountdown, recording, savingVideo, photoIntro, photoCountdown, processing, share }
+    enum Step: Equatable { case attract, welcome, videoIntro, videoCountdown, recording, savingVideo, photoIntro, photoCountdown, processing, share }
 
     @Published var step: Step = .attract
     @Published var countdown = 3
@@ -14,6 +14,8 @@ final class BoothModel: ObservableObject {
     @Published var printImage: UIImage?
     @Published var printStatus = ""
     @Published var message = ""
+    /// Photo Booth mode: skips the video message and goes straight to photos.
+    @Published var photoOnly = false
 
     let camera = CameraController()
     let settings = BoothSettings.shared
@@ -25,11 +27,26 @@ final class BoothModel: ObservableObject {
     private var timer: Timer?
     private var idleTimer: Timer?
 
+    init(photoOnly: Bool = false) {
+        self.photoOnly = photoOnly
+    }
+
     // MARK: flow
     func start() {
         reset()
         guard settings.hasEvent else { message = "Booth isn't set up yet"; return }
-        step = .videoIntro
+        if WelcomeCache.file(settings.welcomePath) != nil {
+            step = .welcome
+        } else {
+            WelcomeCache.ensure(settings.welcomePath)
+            step = photoOnly ? .photoIntro : .videoIntro
+        }
+    }
+
+    /// Called when the couple's welcome video ends (or the guest taps Continue on a welcome photo).
+    func afterWelcome() {
+        guard step == .welcome else { return }
+        step = photoOnly ? .photoIntro : .videoIntro
     }
 
     func skipVideo() {

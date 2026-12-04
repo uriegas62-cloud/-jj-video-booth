@@ -1,5 +1,26 @@
 # J&J Video Booth — video guestbook + photo booth (iPad)
 
+## v1.1 — the app is now your event-rental hub
+Opening the app asks for **your password** (starts as `2580`, change it in Settings), then shows a **main menu**:
+
+| Tile | What it does |
+|---|---|
+| **Video Booth** | Pick the event → runs the video guest book (welcome video → guest message → photo → print/QR). |
+| **Photo Booth** | Same booth, photos only (welcome → photos → print/QR). |
+| **360 Booth** | Placeholder — coming soon. |
+| **Event Galleries** | Every event: couple's gallery link + PIN, send-to-couple message, client & venue info, welcome video/photo, invoice, payments, contract, saved PDFs. |
+| **Invoices & Contracts** | Who still owes what and who hasn't signed. Tap through to the event. |
+| **Price Sheet** | Every service and price; send it as a PDF. |
+| **Settings** | App password, operator PIN, admin key, business info for invoices, your saved signature, printer. |
+
+To leave a running booth: hold the top-right corner 2s → operator PIN → **Exit to Main Menu** (asks for the app password again).
+
+Where things are saved:
+- Guest videos/photos: on the iPad first, then Supabase storage bucket `vb-media` (one folder per event).
+- Welcome videos/photos: `vb-media/<event>/welcome/…`, cached on the iPad so the booth plays them offline.
+- Client info, invoice lines, payments, contract status: `vb_events.details` (JSON) in Supabase.
+- Invoice and contract PDFs: private bucket `vb-docs/<event>/…` (only reachable with your admin key).
+
 Guest flow: **Tap to Start → record a video message for the guest of honor → 1/3/4 photos → 4x6 prints on the Epson by itself → QR code / email to take their photo + video home.**
 Every print also lands in **Tonight's Gallery** (on the iPad and on the web). The guest of honor gets a **private host gallery** with every video and photo, plus Download All.
 

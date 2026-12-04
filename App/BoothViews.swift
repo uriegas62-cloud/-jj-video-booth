@@ -1,17 +1,5 @@
 import SwiftUI
 
-@main
-struct JJVideoBoothApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .preferredColorScheme(.dark)
-                .statusBarHidden(true)
-                .persistentSystemOverlays(.hidden)
-        }
-    }
-}
-
 enum Theme {
     static let gold = Color(red: 0.79, green: 0.66, blue: 0.43)
     static let cream = Color(red: 0.95, green: 0.91, blue: 0.85)
@@ -39,13 +27,20 @@ struct BigButton: View {
     }
 }
 
+/// The guest-facing booth (video booth, or photo booth when photoOnly is on).
 struct ContentView: View {
-    @StateObject var model = BoothModel()
+    @StateObject var model: BoothModel
     @ObservedObject var settings = BoothSettings.shared
     @State var showSettings = false
     @State var showPin = false
     @State var pin = ""
     @State var showGallery = false
+    var onExit: () -> Void = {}
+
+    init(photoOnly: Bool = false, onExit: @escaping () -> Void = {}) {
+        _model = StateObject(wrappedValue: BoothModel(photoOnly: photoOnly))
+        self.onExit = onExit
+    }
 
     var body: some View {
         ZStack {
@@ -55,6 +50,7 @@ struct ContentView: View {
             Group {
                 switch model.step {
                 case .attract: AttractView(model: model, showGallery: $showGallery)
+                case .welcome: WelcomeStepView(model: model)
                 case .videoIntro: VideoIntroView(model: model)
                 case .videoCountdown, .photoCountdown: CountdownView(model: model)
                 case .recording: RecordingView(model: model)
@@ -88,6 +84,7 @@ struct ContentView: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             model.camera.start(hd1080: settings.hd1080)
+            WelcomeCache.ensure(settings.welcomePath)
         }
         .onChange(of: settings.hd1080) { v in model.camera.applyQuality(hd1080: v) }
         .alert("Operator PIN", isPresented: $showPin) {
@@ -95,7 +92,15 @@ struct ContentView: View {
             Button("Open") { if pin == settings.settingsPin { model.cancel(); showSettings = true } }
             Button("Cancel", role: .cancel) {}
         }
-        .sheet(isPresented: $showSettings) { SettingsView(model: model) }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(model: model, onExit: {
+                showSettings = false
+                model.cancel()
+                model.camera.stop()
+                UIApplication.shared.isIdleTimerDisabled = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { onExit() }
+            })
+        }
         .fullScreenCover(isPresented: $showGallery) { GalleryView(model: model) }
     }
 }
@@ -140,9 +145,9 @@ struct AttractView: View {
                     Text(settings.eventTitle.uppercased())
                         .font(.system(size: 22, weight: .semibold)).kerning(6).foregroundColor(Theme.gold)
                 }
-                Text("Leave \(settings.honoreeOrGuest)\na video message")
+                Text(model.photoOnly ? "Strike a pose\nfor \(settings.honoreeOrGuest)" : "Leave \(settings.honoreeOrGuest)\na video message")
                     .font(Theme.serifBold(72)).multilineTextAlignment(.center).foregroundColor(Theme.cream)
-                Text("Then strike a pose — your photo prints right here 📸")
+                Text(model.photoOnly ? "Your photo prints right here 📸" : "Then strike a pose — your photo prints right here 📸")
                     .font(Theme.serif(30)).foregroundColor(Theme.cream.opacity(0.85)).multilineTextAlignment(.center)
                     .padding(.horizontal, 60)
                 BigButton(title: "Tap to Start") { model.start() }
